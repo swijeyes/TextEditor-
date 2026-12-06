@@ -1,0 +1,126 @@
+# Builds the Windows x64 portable version of TextEditor+ (a zip holding
+# TextEditor+.exe and everything it needs) with Microsoft's compiler and
+# libssh from vcpkg, and attaches it to the GitHub release.
+#
+# It runs when a release is published (Releases > Draft a new release, tag
+# v35), or by hand: Actions > Windows build > Run workflow, giving the tag of
+# an existing release to build and attach to.
+#
+# Signing goes through SignPath, as described in
+# instructions/signpath_signing.txt (that step is left commented out until
+# the SignPath project exists).
+name: Windows build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach the zip to
+        required: true
+        default: v35
+
+permissions:
+  contents: write   # to attach the zip to the release
+
+jobs:
+  build:
+    runs-on: windows-2022
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      VCPKG_DEFAULT_TRIPLET: x64-windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.0'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Install libssh with OpenSSL (vcpkg)
+        run: vcpkg install libssh[openssl]:x64-windows
+
+      - name: Set up the compiler
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_TOOLCHAIN_FILE=%VCPKG_INSTALLATION_ROOT%/scripts/buildsystems/vcpkg.cmake
+        shell: cmd
+
+      - name: Build
+        run: cmake --build build
+
+      # sftp needs test servers (it waits for them rather than skipping) and
+      # texcompiler needs a TeX installation, so both are left out here.
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure --timeout 600 -E "sftp|texcompiler"
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - name: Make the portable folder
+        id: package
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(TextEditor VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $dir = "TextEditor+-$version-windows-x64"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item "build/TextEditor+.exe" $dir
+          windeployqt --release --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime "$dir/TextEditor+.exe"
+
+          # libssh and the libraries it uses (OpenSSL, zlib), with their licences.
+          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows"
+          Copy-Item "$vcpkg/bin/*.dll" $dir
+          New-Item -ItemType Directory "$dir/licenses/vcpkg" -Force | Out-Null
+          Get-ChildItem "$vcpkg/share" -Directory | ForEach-Object {
+            $copyright = Join-Path $_.FullName "copyright"
+            if (Test-Path $copyright) { Copy-Item $copyright "$dir/licenses/vcpkg/$($_.Name).txt" }
+          }
+
+          # The Visual C++ runtime, so nothing has to be installed first.
+          $crt = Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
+          if (-not $crt) { throw "Visual C++ runtime not found in $env:VCToolsRedistDir" }
+          Copy-Item "$($crt.FullName)/*.dll" $dir
+
+          # Read-me, licences, manual, and the "settings" folder that turns
+          # on portable mode (settings kept next to the program).
+          Copy-Item "packaging/windows/README.txt" $dir
+          Copy-Item "packaging/windows/settings" $dir -Recurse
+          # (llvm-mingw-LICENSE and winpthreads-COPYING are for the
+          # cross-compiled build from tools/build-windows-portable.sh only.)
+          foreach ($f in "agpl-3.0.txt", "gpl-3.0.txt", "lgpl-3.0.txt", "libssh-lgpl-2.1.txt", "openssl-LICENSE.txt") {
+            Copy-Item "packaging/windows/licenses/$f" "$dir/licenses"
+          }
+          Copy-Item "docs/TextEditor+-User-Manual.pdf" "$dir/TextEditor+ User Manual.pdf"
+
+          Compress-Archive $dir "$dir.zip"
+          "zip=$dir.zip" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: windows-portable
+          path: ${{ steps.package.outputs.zip }}
+
+      # - name: Sign with SignPath
+      #   uses: signpath/github-action-submit-signing-request@v1
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: <organization id>
+      #     project-slug: texteditor-plus
+      #     signing-policy-slug: release-signing
+      #     github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      #     wait-for-completion: true
+      #     output-artifact-directory: signed
+
+      - name: Attach to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$env:TAG" "${{ steps.package.outputs.zip }}" --clobber
