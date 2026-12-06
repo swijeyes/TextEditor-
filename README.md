@@ -121,7 +121,7 @@ cmake --build build
 The official Windows build is made by GitHub Actions (`.github/workflows/windows.yml`) with Microsoft's compiler and libssh from vcpkg. To build by hand, install Qt 6 with the [Qt Online Installer](https://www.qt.io/download-qt-installer) (choose an MSVC kit), CMake and [vcpkg](https://vcpkg.io), then, from a *Developer Command Prompt for Visual Studio*:
 
 ```bat
-vcpkg install libssh[openssl]:x64-windows
+vcpkg install libssh:x64-windows
 cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\Qt\6.x.x\msvc2022_64 ^
       -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake
 cmake --build build --config Release

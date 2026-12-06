@@ -37,6 +37,11 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
+      # The release tag decides which source is built: move the tag to a
+      # newer commit to build that (git tag -f v35 && git push -f origin v35).
+      - name: Show the commit being built
+        run: git log -1 --format="Building %h (%ad) %s" --date=short
+
       # Qt 6.12 for Windows comes straight from download.qt.io. Qt now keeps
       # each Windows compiler in its own repository folder
       # (qt6_6120/qt6_6120_msvc2022_64/), which aqtinstall, and so

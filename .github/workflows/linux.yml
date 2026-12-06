@@ -39,9 +39,14 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
+
+      # The release tag decides which source is built: move the tag to a
+      # newer commit to build that (git tag -f v35 && git push -f origin v35).
+      - name: Show the commit being built
+        run: git log -1 --format="Building %h (%ad) %s" --date=short
 
       - name: Install build tools and libraries
         run: |
@@ -62,6 +67,7 @@ jobs:
           host: linux
           target: desktop
           arch: linux_gcc_64
+          aqtversion: '==3.3.*'   # the action's default (3.1) predates Qt 6.12
           cache: true
 
       - name: Build libssh ${{ env.LIBSSH_VERSION }}
