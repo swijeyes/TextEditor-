@@ -70,8 +70,15 @@ jobs:
           "$qt/bin" >> $env:GITHUB_PATH
           & "$qt/bin/qmake.exe" -query QT_VERSION
 
-      - name: Install libssh with OpenSSL (vcpkg)
-        run: vcpkg install libssh[openssl]:x64-windows
+      # vcpkg's libssh always uses OpenSSL (the old [openssl] feature is
+      # gone). The runner's copy of vcpkg can lag behind, so it's updated
+      # first to get libssh 0.12.2 (TextEditor+ needs 0.11.5 or later).
+      - name: Install libssh (vcpkg)
+        shell: pwsh
+        run: |
+          git -C "$env:VCPKG_INSTALLATION_ROOT" pull --ff-only
+          vcpkg install libssh:x64-windows
+          vcpkg list libssh
 
       - name: Set up the compiler
         uses: ilammy/msvc-dev-cmd@v1
