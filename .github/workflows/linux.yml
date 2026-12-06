@@ -1,0 +1,230 @@
+# Builds the Linux x86-64 packages of TextEditor+ and attaches them to the
+# GitHub release:
+#   TextEditor+-<version>-x86_64.AppImage   runs on most distributions
+#   texteditor-plus_<version>_amd64.deb     for Debian, Ubuntu and derivatives
+# Both hold the same self-contained program (Qt and libssh included); see
+# packaging/linux/README.md.
+#
+# It runs when a release is published (Releases > Draft a new release, tag
+# v35), or by hand: Actions > Linux build > Run workflow, giving the tag of an
+# existing release to build and attach to.
+name: Linux build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach the packages to
+        required: true
+        default: v35
+
+permissions:
+  contents: write   # to attach the packages to the release
+
+env:
+  # Ubuntu's libssh is older than the 0.11.5 TextEditor+ needs, so it's built
+  # from the release tarball. The SHA-256 is the one tools/build-windows-
+  # portable.sh uses (checked against the libssh release key's signature).
+  LIBSSH_VERSION: 0.12.2
+  LIBSSH_SHA256: 49560f677d96e3706a904ac2de1116e25f3680937d51e5c92198fcba4a1c1e9f
+
+jobs:
+  build:
+    # The oldest Ubuntu GitHub offers, so the packages run on as many
+    # distributions as possible (glibc 2.35 and later). If GitHub has retired
+    # this image, change it to ubuntu-24.04.
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Install build tools and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build file xvfb xauth dpkg-dev desktop-file-utils \
+            libssl-dev zlib1g-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
+            libfontconfig1-dev libfreetype6-dev libdbus-1-3 libcups2 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-sync1 \
+            libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 libxcb-glx0 libxcb-util1
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.0'
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Build libssh ${{ env.LIBSSH_VERSION }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 3 -o libssh.tar.xz \
+            "https://www.libssh.org/files/${LIBSSH_VERSION%.*}/libssh-$LIBSSH_VERSION.tar.xz"
+          echo "$LIBSSH_SHA256  libssh.tar.xz" | sha256sum -c -
+          tar xf libssh.tar.xz
+          cmake -S "libssh-$LIBSSH_VERSION" -B libssh-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DWITH_GSSAPI=OFF -DWITH_EXAMPLES=OFF -DUNIT_TESTING=OFF -DCLIENT_TESTING=OFF
+          cmake --build libssh-build
+          sudo cmake --install libssh-build
+          sudo ldconfig
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX=/usr
+          -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR;/usr/local"
+
+      - name: Build
+        run: cmake --build build
+
+      # sftp needs test servers (it waits for them rather than skipping) and
+      # texcompiler needs a TeX installation, so both are left out here.
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure --timeout 600 -E "sftp|texcompiler"
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^project(TextEditor VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "appimage=TextEditor+-$version-x86_64.AppImage" >> "$GITHUB_OUTPUT"
+          echo "deb=texteditor-plus_${version}_amd64.deb" >> "$GITHUB_OUTPUT"
+
+      - name: Make the AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1      # no FUSE on the runner
+          LDAI_OUTPUT: ${{ steps.version.outputs.appimage }}
+          OUTPUT: ${{ steps.version.outputs.appimage }}
+        run: |
+          tools="$RUNNER_TEMP/linuxdeploy"
+          mkdir -p "$tools"
+          curl -fL --retry 3 -o "$tools/linuxdeploy" \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fL --retry 3 -o "$tools/linuxdeploy-plugin-qt" \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x "$tools"/*
+          export PATH="$tools:$PATH"
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export LD_LIBRARY_PATH="$QT_ROOT_DIR/lib:/usr/local/lib"
+
+          desktop-file-validate packaging/linux/texteditor-plus.desktop
+          DESTDIR="$PWD/AppDir" cmake --install build
+          cp resources/icon.png "$RUNNER_TEMP/texteditor-plus.png"
+          mkdir -p AppDir/usr/share/doc/texteditor-plus
+          cp -r LICENSE licenses docs/TextEditor+-User-Manual.pdf AppDir/usr/share/doc/texteditor-plus/
+
+          linuxdeploy --appdir AppDir \
+            --executable "AppDir/usr/bin/TextEditor+" \
+            --desktop-file packaging/linux/texteditor-plus.desktop \
+            --icon-file "$RUNNER_TEMP/texteditor-plus.png" \
+            --plugin qt \
+            --output appimage
+          chmod +x "$OUTPUT"
+
+      - name: Check that the AppImage starts
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: xvfb-run -a "./${{ steps.version.outputs.appimage }}" --version
+
+      - name: Make the .deb
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DEB: ${{ steps.version.outputs.deb }}
+        run: |
+          pkg="$RUNNER_TEMP/deb"
+          opt="$pkg/opt/texteditor-plus"
+          mkdir -p "$opt" "$pkg/usr/bin" "$pkg/usr/share/applications" \
+                   "$pkg/usr/share/icons/hicolor/256x256/apps" "$pkg/DEBIAN"
+
+          # The program and the libraries linuxdeploy collected for the
+          # AppImage, relocatable (RPATH $ORIGIN/../lib, and qt.conf).
+          cp -a AppDir/usr/. "$opt/"
+          rm -rf "$opt/share/applications" "$opt/share/icons"
+          ln -s ../../opt/texteditor-plus/bin/TextEditor+ "$pkg/usr/bin/texteditor-plus"
+          sed 's/^Exec=TextEditor+ /Exec=texteditor-plus /' packaging/linux/texteditor-plus.desktop \
+            > "$pkg/usr/share/applications/texteditor-plus.desktop"
+          cp resources/icon.png "$pkg/usr/share/icons/hicolor/256x256/apps/texteditor-plus.png"
+          mkdir -p "$pkg/usr/share/doc"
+          mv "$opt/share/doc/texteditor-plus" "$pkg/usr/share/doc/texteditor-plus"
+          cp LICENSE "$pkg/usr/share/doc/texteditor-plus/copyright"
+
+          # Dependencies: the system libraries the bundle leaves out (libc,
+          # OpenGL, X11, fontconfig and so on), found by asking dpkg which
+          # package installed each one on this machine.
+          set +o pipefail
+          deps=$(
+            find "$opt" -type f \( -name '*.so*' -o -path '*/bin/TextEditor+' \) -print0 |
+              { xargs -0 objdump -p 2>/dev/null || true; } | awk '/^ *NEEDED/ {print $2}' | sort -u |
+              while read -r lib; do
+                [ -e "$opt/lib/$lib" ] && continue
+                path=$(ldconfig -p | awk -v l="$lib" '$1 == l && /x86-64/ && !f {print $NF; f = 1}')
+                [ -n "$path" ] || { echo "warning: $lib not found" >&2; continue; }
+                owner=
+                for p in "$path" "$(readlink -f "$path")" "/usr$path" "${path#/usr}"; do
+                  owner=$(dpkg-query -S "$p" 2>/dev/null | head -n 1 | cut -d: -f1) && [ -n "$owner" ] && break
+                done
+                [ -n "$owner" ] && echo "$owner" || echo "warning: no package owns $lib" >&2
+              done | sort -u |
+              while read -r name; do
+                case "$name" in
+                  (libc6|libstdc++6|libgcc-s1)
+                    echo "$name (>= $(dpkg-query -W -f='${Version}' "$name" | sed 's/-.*//'))" ;;
+                  (*) echo "$name" ;;
+                esac
+              done | paste -sd, - | sed 's/,/, /g'
+          )
+          set -o pipefail
+          echo "Depends: $deps"
+
+          cat > "$pkg/DEBIAN/control" <<EOF
+          Package: texteditor-plus
+          Version: $VERSION
+          Section: editors
+          Priority: optional
+          Architecture: amd64
+          Depends: $deps
+          Installed-Size: $(du -sk "$pkg" | cut -f1)
+          Maintainer: Sanjeeva Wijeyesakere
+          Homepage: https://github.com/${{ github.repository }}
+          Description: Lightweight code and text editor
+           TextEditor+ is a fast, native code and text editor with tabs, a folder
+           sidebar, SFTP, syntax highlighting, live LaTeX/Markdown/HTML preview,
+           HTML and CSS code completion, and a spreadsheet-style grid view for
+           CSV and TSV files.
+          EOF
+
+          dpkg-deb --root-owner-group --build "$pkg" "$DEB"
+          dpkg-deb --info "$DEB"
+
+      - name: Check that the .deb installs and starts
+        run: |
+          sudo apt-get install -y "./${{ steps.version.outputs.deb }}"
+          xvfb-run -a texteditor-plus --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            ${{ steps.version.outputs.appimage }}
+            ${{ steps.version.outputs.deb }}
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release upload "$TAG"
+          "${{ steps.version.outputs.appimage }}"
+          "${{ steps.version.outputs.deb }}"
+          --clobber
