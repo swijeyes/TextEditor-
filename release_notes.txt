@@ -1,3 +1,16 @@
+# TextEditor+ 3.5.0
+
+## What's new in 3.5.0
+
+- **Code completion for HTML and CSS, in the style of VS Code.** Suggestions appear as you type, in a list under the cursor. Each one has an icon for its kind (property, value, colour, tag, attribute, function) and a short description. The letters you typed are highlighted, and matching is fuzzy, so `bgc` finds `background-color`. Use ↑/↓ to choose, Enter or Tab to accept, and Esc to close. ⌘I (Ctrl+I on Windows and Linux) shows the list at any time, as in VS Code.
+  - **CSS properties and values.** Type `font` to see `font-family`, `font-size`, `font-weight` and the rest. Accepting a property writes `property: ;` and goes straight on to its values: keywords for `display`, `position` and so on, font stacks for `font-family`, and line styles, widths and colours for `border`.
+  - **Colours.** Colour properties offer every CSS named colour with a swatch, the colours already used in the file, `rgb()`, `hsl()` and the other colour functions, and **Pick colour…**, which opens the colour picker and inserts the hex value.
+  - **HTML tags and attributes.** `<` lists the elements (plus `/tag` to close the open one). A space inside a tag lists that element's attributes and then the global ones. Accepting an attribute writes `name=""` and offers its values where there's a fixed set: `target`, `type`, `rel`, `method`, `loading` and more.
+  - **CSS inside HTML.** The CSS suggestions also work inside `<style>` elements and `style="…"` attributes.
+- **HTML tags close themselves.** Typing `<p>` adds `</p>` after the cursor; void elements such as `<br>` and `<img>` are left alone. Typing `</` finishes the innermost open element. Enter between `<div>` and `</div>` puts the cursor on an indented line in between.
+- **Brackets and quotes close themselves** in HTML, CSS and JavaScript. `(`, `[`, `{`, `"` and `'` get their partner, and typing the closing character steps over it. Backspace on an empty pair removes both, typing a bracket or quote with text selected wraps the selection, and Enter between `{` and `}` opens the block on its own line. In HTML this happens only inside tags, `<style>` and `<script>`, never in ordinary text.
+- **Settings.** A new **Code Completion** section in Settings turns the suggestion list, tag closing and bracket closing on or off separately. All three are on by default.
+
 # TextEditor+ 3.0.0
 
 ## What's new in 3.0.0

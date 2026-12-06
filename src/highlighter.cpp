@@ -172,6 +172,7 @@ void Highlighter::setLanguage(Language language)
         return;
     m_language = language;
     rehighlight();
+    emit languageChanged(language);
 }
 
 void Highlighter::setTheme(const Theme &theme)

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(TextEditor VERSION 3.0.0 LANGUAGES CXX)
+project(TextEditor VERSION 3.5.0 LANGUAGES CXX)
 
 option(TEXTEDITOR_SFTP "SFTP support (needs libssh)" ON)
 option(TEXTEDITOR_TESTS "Build the unit tests" ON)
@@ -91,6 +91,8 @@ endfunction()
 # Everything that doesn't need widgets: shared by the app, the tests and
 # the fuzzers.
 add_library(texteditor_core STATIC
+    src/completion.cpp src/completion.h
+    src/completiondata.cpp src/completiondata.h
     src/csvdata.cpp src/csvdata.h
     src/filesystem.h
     src/formula.cpp src/formula.h
@@ -121,6 +123,7 @@ texteditor_harden(texteditor_core)
 add_library(texteditor_ui STATIC
     src/classicstyle.cpp src/classicstyle.h
     src/codeeditor.cpp src/codeeditor.h
+    src/completionpopup.cpp src/completionpopup.h
     src/document.cpp src/document.h
     src/findbar.cpp src/findbar.h
     src/foldersidebar.cpp src/foldersidebar.h

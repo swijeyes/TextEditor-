@@ -2,6 +2,7 @@
 // opening and saving, the safeguards, and starting blank.
 
 #include "codeeditor.h"
+#include "completionpopup.h"
 #include "document.h"
 #include "foldersidebar.h"
 #include "gridview.h"
@@ -549,6 +550,61 @@ private slots:
         QVERIFY(document(0)->editor()->lineNumbersVisible());
         QVERIFY(document(0)->highlighter()->spellCheck());
         QCOMPARE(document(0)->editor()->palette().color(QPalette::Base), Theme::dracula().background);
+    }
+
+    // Opening a .css or .html file turns on its completions; the Settings
+    // switches turn them off, and are remembered.
+    void codeCompletion()
+    {
+        const QString css = path(QStringLiteral("site.css"));
+        const QString html = path(QStringLiteral("page.html"));
+        writeFile(css, "");
+        writeFile(html, "");
+
+        QVERIFY(m_window->openLocation(QUrl::fromLocalFile(css)));
+        CodeEditor *editor = document(m_tabs->currentIndex())->editor();
+        QCOMPARE(editor->language(), Language::Css);
+        editor->setFocus();
+        QTest::keyClicks(editor, QStringLiteral("a { col"));
+        QVERIFY(editor->completionPopup()->isVisible());
+        QCOMPARE(editor->completionPopup()->labels().value(0), QStringLiteral("color"));
+        QTest::keyClick(editor, Qt::Key_Escape);
+
+        QVERIFY(m_window->openLocation(QUrl::fromLocalFile(html)));
+        editor = document(m_tabs->currentIndex())->editor();
+        QCOMPARE(editor->language(), Language::Html);
+        editor->setFocus();
+        QTest::keyClicks(editor, QStringLiteral("<p>"));
+        QCOMPARE(editor->toPlainText(), QStringLiteral("<p></p>"));
+
+        QTimer::singleShot(0, this, [] {
+            auto *dialog = qobject_cast<SettingsDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            for (QCheckBox *box : dialog->findChildren<QCheckBox *>()) {
+                if (QStringList{"Suggest HTML and CSS as you type", "Close HTML tags automatically",
+                                "Close brackets and quotes automatically"}.contains(box->text()))
+                    box->setChecked(false);
+            }
+            dialog->reject();
+        });
+        triggerAction(QStringLiteral("Se&ttings…"));
+        editor->clear();
+        QTest::keyClicks(editor, QStringLiteral("<a href=\"x\">"));
+        QCOMPARE(editor->toPlainText(), QStringLiteral("<a href=\"x\">"));
+        QVERIFY(!editor->completionPopup()->isVisible());
+        for (int i = 0; i < m_tabs->count(); ++i)
+            document(i)->setModified(false);
+
+        // The next window remembers.
+        QVERIFY(m_window->close());
+        m_window = std::make_unique<MainWindow>();
+        m_window->show();
+        m_tabs = m_window->findChild<QTabWidget *>();
+        QVERIFY(m_window->openLocation(QUrl::fromLocalFile(html)));
+        editor = document(m_tabs->currentIndex())->editor();
+        editor->setFocus();
+        QTest::keyClicks(editor, QStringLiteral("<p>"));
+        QCOMPARE(editor->toPlainText(), QStringLiteral("<p>"));
     }
 
     // The theme button shows a sun in the dark theme and a moon in the light one.

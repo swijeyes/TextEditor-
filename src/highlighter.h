@@ -29,6 +29,9 @@ public:
     static QString languageName(Language language);
     static Language languageForFile(const QString &fileName);
 
+signals:
+    void languageChanged(Language language);
+
 protected:
     void highlightBlock(const QString &text) override;
 

@@ -37,6 +37,7 @@ Document::Document(QWidget *parent)
 
     connect(m_editor->document(), &QTextDocument::modificationChanged, this,
             &Document::stateChanged);
+    connect(m_highlighter, &Highlighter::languageChanged, m_editor, &CodeEditor::setLanguage);
 }
 
 bool Document::isRemote() const

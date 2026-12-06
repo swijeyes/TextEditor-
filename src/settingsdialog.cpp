@@ -17,6 +17,9 @@ SettingsDialog::SettingsDialog(const Preferences &preferences, const QList<ToolB
     , m_themeCombo(new QComboBox(this))
     , m_lineNumbersBox(new QCheckBox(tr("Show line numbers"), this))
     , m_spellCheckBox(new QCheckBox(tr("Check spelling as you type"), this))
+    , m_suggestionsBox(new QCheckBox(tr("Suggest HTML and CSS as you type"), this))
+    , m_autoCloseTagsBox(new QCheckBox(tr("Close HTML tags automatically"), this))
+    , m_autoPairsBox(new QCheckBox(tr("Close brackets and quotes automatically"), this))
     , m_spellCheckAvailable(spellCheckAvailable)
 {
     setWindowTitle(tr("Settings"));
@@ -62,6 +65,22 @@ SettingsDialog::SettingsDialog(const Preferences &preferences, const QList<ToolB
         editorLayout->addWidget(note);
     }
 
+    // Code completion
+    auto *completionGroup = new QGroupBox(tr("Code Completion"), this);
+    auto *completionLayout = new QVBoxLayout(completionGroup);
+    completionLayout->addWidget(m_suggestionsBox);
+    completionLayout->addWidget(m_autoCloseTagsBox);
+    completionLayout->addWidget(m_autoPairsBox);
+#ifdef Q_OS_MACOS
+    const QString suggestKey = QStringLiteral("\u2318I");
+#else
+    const QString suggestKey = QStringLiteral("Ctrl+I");
+#endif
+    auto *completionNote = new QLabel(tr("Press %1 to show suggestions at any time.").arg(suggestKey),
+                                      completionGroup);
+    completionNote->setEnabled(false);
+    completionLayout->addWidget(completionNote);
+
     auto *buttonBox = new QDialogButtonBox(QDialogButtonBox::Close | QDialogButtonBox::RestoreDefaults, this);
     connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
     // Return closes the dialog; it never resets the settings.
@@ -76,6 +95,7 @@ SettingsDialog::SettingsDialog(const Preferences &preferences, const QList<ToolB
     layout->addWidget(toolBarGroup);
     layout->addWidget(appearanceGroup);
     layout->addWidget(editorGroup);
+    layout->addWidget(completionGroup);
     layout->addWidget(buttonBox);
     layout->setSizeConstraint(QLayout::SetFixedSize);
 
@@ -84,6 +104,9 @@ SettingsDialog::SettingsDialog(const Preferences &preferences, const QList<ToolB
     connect(m_themeCombo, &QComboBox::currentIndexChanged, this, &SettingsDialog::emitChanged);
     connect(m_lineNumbersBox, &QCheckBox::toggled, this, &SettingsDialog::emitChanged);
     connect(m_spellCheckBox, &QCheckBox::toggled, this, &SettingsDialog::emitChanged);
+    connect(m_suggestionsBox, &QCheckBox::toggled, this, &SettingsDialog::emitChanged);
+    connect(m_autoCloseTagsBox, &QCheckBox::toggled, this, &SettingsDialog::emitChanged);
+    connect(m_autoPairsBox, &QCheckBox::toggled, this, &SettingsDialog::emitChanged);
 }
 
 Preferences SettingsDialog::preferences() const
@@ -97,6 +120,9 @@ Preferences SettingsDialog::preferences() const
     p.darkTheme = m_themeCombo->currentData().toBool();
     p.lineNumbers = m_lineNumbersBox->isChecked();
     p.spellCheck = m_spellCheckBox->isChecked();
+    p.suggestions = m_suggestionsBox->isChecked();
+    p.autoCloseTags = m_autoCloseTagsBox->isChecked();
+    p.autoPairs = m_autoPairsBox->isChecked();
     return p;
 }
 
@@ -109,6 +135,9 @@ void SettingsDialog::setPreferences(const Preferences &preferences)
     m_themeCombo->setCurrentIndex(preferences.darkTheme ? 0 : 1);
     m_lineNumbersBox->setChecked(preferences.lineNumbers);
     m_spellCheckBox->setChecked(preferences.spellCheck);
+    m_suggestionsBox->setChecked(preferences.suggestions);
+    m_autoCloseTagsBox->setChecked(preferences.autoCloseTags);
+    m_autoPairsBox->setChecked(preferences.autoPairs);
     m_updating = false;
 }
 

@@ -1399,6 +1399,13 @@ void MainWindow::updateLanguageUi(Language language)
         action->setChecked(action->data().toInt() == int(language));
 }
 
+void MainWindow::applyCompletionSettings(CodeEditor *editor, const Preferences &preferences)
+{
+    editor->setSuggestionsEnabled(preferences.suggestions);
+    editor->setAutoCloseTags(preferences.autoCloseTags);
+    editor->setAutoPairs(preferences.autoPairs);
+}
+
 void MainWindow::applyEditorSettings(Document *document)
 {
     QFont font(m_fontFamily);
@@ -1412,6 +1419,7 @@ void MainWindow::applyEditorSettings(Document *document)
     document->editor()->setTheme(theme);
     document->highlighter()->setTheme(theme);
     document->highlighter()->setSpellCheck(m_preferences.spellCheck);
+    applyCompletionSettings(document->editor(), m_preferences);
 }
 
 void MainWindow::setWordWrap(bool on)
@@ -1496,6 +1504,9 @@ void MainWindow::applyPreferences(const Preferences &preferences)
     m_preferences.hiddenButtons = preferences.hiddenButtons;
     m_preferences.lineNumbers = preferences.lineNumbers;
     m_preferences.spellCheck = preferences.spellCheck;
+    m_preferences.suggestions = preferences.suggestions;
+    m_preferences.autoCloseTags = preferences.autoCloseTags;
+    m_preferences.autoPairs = preferences.autoPairs;
     m_toolBar->setToolButtonStyle(preferences.toolButtonStyle);
     if (toolBarChanged)
         rebuildToolBar();
@@ -1504,6 +1515,7 @@ void MainWindow::applyPreferences(const Preferences &preferences)
     for (Document *document : documents()) {
         document->editor()->setLineNumbersVisible(preferences.lineNumbers);
         document->highlighter()->setSpellCheck(preferences.spellCheck);
+        applyCompletionSettings(document->editor(), preferences);
     }
 }
 
@@ -1589,6 +1601,9 @@ void MainWindow::readSettings()
     preferences.darkTheme = settings.value("darkTheme", true).toBool();
     preferences.lineNumbers = settings.value("lineNumbers", true).toBool();
     preferences.spellCheck = settings.value("spellCheck", true).toBool();
+    preferences.suggestions = settings.value("completion/suggestions", true).toBool();
+    preferences.autoCloseTags = settings.value("completion/autoCloseTags", true).toBool();
+    preferences.autoPairs = settings.value("completion/autoPairs", true).toBool();
     setDarkTheme(preferences.darkTheme);
     applyPreferences(preferences);
 }
@@ -1608,6 +1623,9 @@ void MainWindow::writeSettings() const
     settings.setValue("toolbar/hidden", m_preferences.hiddenButtons);
     settings.setValue("lineNumbers", m_preferences.lineNumbers);
     settings.setValue("spellCheck", m_preferences.spellCheck);
+    settings.setValue("completion/suggestions", m_preferences.suggestions);
+    settings.setValue("completion/autoCloseTags", m_preferences.autoCloseTags);
+    settings.setValue("completion/autoPairs", m_preferences.autoPairs);
     // Earlier versions reopened the last session's tabs; forget them.
     settings.remove("session");
 }

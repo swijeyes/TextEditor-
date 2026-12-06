@@ -15,6 +15,9 @@ struct Preferences
     bool darkTheme = true;
     bool lineNumbers = true;
     bool spellCheck = true;
+    bool autoCloseTags = true; // HTML: <p> adds </p>
+    bool suggestions = true;   // HTML and CSS suggestion list
+    bool autoPairs = true;     // ( [ { " ' get their closing partner
 };
 
 // A toolbar button that can be shown or hidden.
@@ -50,6 +53,9 @@ private:
     QStringList m_buttonIds;
     QCheckBox *m_lineNumbersBox;
     QCheckBox *m_spellCheckBox;
+    QCheckBox *m_suggestionsBox;
+    QCheckBox *m_autoCloseTagsBox;
+    QCheckBox *m_autoPairsBox;
     bool m_spellCheckAvailable;
     bool m_updating = false;
 };

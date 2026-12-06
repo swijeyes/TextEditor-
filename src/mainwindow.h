@@ -10,6 +10,7 @@
 
 #include <memory>
 
+class CodeEditor;
 class ConnectionManager;
 class DialogPrompter;
 class Document;
@@ -126,6 +127,7 @@ private:
     void resetFontSize();
     void applyFont();
     void applyEditorSettings(Document *document);
+    static void applyCompletionSettings(CodeEditor *editor, const Preferences &preferences);
     void goToLine();
     void updateCursorPosition();
 

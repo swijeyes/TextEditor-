@@ -10,6 +10,7 @@ endfunction()
 texteditor_test(textcodec texteditor_core)
 texteditor_test(csvdata texteditor_core)
 texteditor_test(formula texteditor_core)
+texteditor_test(completion texteditor_core)
 texteditor_test(location texteditor_core)
 texteditor_test(localfilesystem texteditor_core)
 texteditor_test(latexhtml texteditor_core)
@@ -20,6 +21,10 @@ texteditor_test(classicstyle texteditor_ui)
 set_tests_properties(classicstyle PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 texteditor_test(highlighter texteditor_ui)
 set_tests_properties(highlighter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Completion in the editor widget: typing, the list, auto-closing.
+texteditor_test(codeeditor texteditor_ui)
+set_tests_properties(codeeditor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The window, without a screen.
 texteditor_test(mainwindow texteditor_ui)
