@@ -30,17 +30,45 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       VCPKG_DEFAULT_TRIPLET: x64-windows
+      QT_PACKAGE: 6.12.0-0-202609280346qtbase-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_24H2-X86_64.7z
+      QT_SHA256: 219d1b86def3be418e31d704572bc4acc91b2ec373c65595c9fb12b42bf098dc
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
 
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+      # Qt 6.12 for Windows comes straight from download.qt.io. Qt now keeps
+      # each Windows compiler in its own repository folder
+      # (qt6_6120/qt6_6120_msvc2022_64/), which aqtinstall, and so
+      # jurplel/install-qt-action, can't find yet. qtbase has everything
+      # TextEditor+ uses (Widgets, PrintSupport, Concurrent, Test) and
+      # windeployqt. The SHA-256 was recorded on December 6, 2026, after
+      # checking the file against Qt's published SHA-1
+      # (bf35f8916164c6f313af8347dd0e91efe18178f0).
+      - name: Cache Qt
+        id: qt-cache
+        uses: actions/cache@v4
         with:
-          version: '6.12.0'
-          arch: win64_msvc2022_64
-          cache: true
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ env.QT_PACKAGE }}
+
+      - name: Install Qt
+        shell: pwsh
+        run: |
+          $qt = "$env:RUNNER_TEMP/Qt"
+          if (-not (Test-Path "$qt/bin/qmake.exe")) {
+            $url = "https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_6120/qt6_6120_msvc2022_64/qt.qt6.6120.win64_msvc2022_64/$env:QT_PACKAGE"
+            Invoke-WebRequest $url -OutFile qtbase.7z -MaximumRetryCount 3 -RetryIntervalSec 10
+            $hash = (Get-FileHash qtbase.7z -Algorithm SHA256).Hash.ToLower()
+            if ($hash -ne $env:QT_SHA256) { throw "Checksum mismatch for $env:QT_PACKAGE ($hash): refusing to use it." }
+            7z x qtbase.7z "-o$qt" -y | Out-Null
+            Remove-Item qtbase.7z
+          }
+          # Tell qmake, qtpaths and windeployqt where this Qt now lives.
+          Set-Content "$qt/bin/qt.conf" "[Paths]`nPrefix=.."
+          "QT_ROOT_DIR=$qt" >> $env:GITHUB_ENV
+          "$qt/bin" >> $env:GITHUB_PATH
+          & "$qt/bin/qmake.exe" -query QT_VERSION
 
       - name: Install libssh with OpenSSL (vcpkg)
         run: vcpkg install libssh[openssl]:x64-windows
@@ -52,6 +80,7 @@ jobs:
         run: >
           cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_TOOLCHAIN_FILE=%VCPKG_INSTALLATION_ROOT%/scripts/buildsystems/vcpkg.cmake
+          -DCMAKE_PREFIX_PATH=%QT_ROOT_DIR%
         shell: cmd
 
       - name: Build
