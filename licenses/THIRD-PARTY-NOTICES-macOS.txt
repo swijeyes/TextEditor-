@@ -36,7 +36,7 @@ CONTENTS
   19. Third-party code inside Qt
 
 ==============================================================================
-1. Qt 6.12.0
+1. Qt 6.12.1
 ==============================================================================
 
 Files: QtConcurrent.framework, QtCore.framework, QtDBus.framework, QtGui.framework, QtPrintSupport.framework, QtWidgets.framework
@@ -3754,8 +3754,8 @@ PCRE2 independently.
 
 Files: libzstd.1.dylib
 Licence: (BSD-3-Clause OR GPL-2.0-only) AND BSD-2-Clause AND MIT
-Home page: https://facebook.github.io/zstd/
-Source code: https://github.com/facebook/zstd/archive/refs/tags/v1.5.7.tar.gz
+Home page: https://meta.github.io/zstd/
+Source code: https://github.com/meta/zstd/archive/refs/tags/v1.5.7.tar.gz
 
 BSD License
 
