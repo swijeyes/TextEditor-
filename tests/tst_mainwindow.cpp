@@ -161,6 +161,12 @@ private slots:
     // A file name that looks like HTML is shown as text everywhere.
     void htmlLookingNamesStayPlain()
     {
+        QCOMPARE(plainToolTip(QStringLiteral("a&b")), QStringLiteral("<p style='white-space:pre'>a&amp;b</p>"));
+#ifdef Q_OS_WIN
+        // Windows doesn't allow < or > in file names, so there's no such file
+        // to open (trying shows an error box that would stall the test).
+        QSKIP("Windows file names can't contain < or >");
+#endif
         const QString name = QStringLiteral("<b>bold<img src=x>.txt");
         const QString a = path(name);
         writeFile(a, "x");
@@ -168,7 +174,6 @@ private slots:
         QVERIFY(m_tabs->tabText(0).contains(QLatin1String("<b>")));
         QVERIFY(m_tabs->tabToolTip(0).contains(QLatin1String("&lt;b&gt;")));
         QVERIFY(!m_tabs->tabToolTip(0).contains(QLatin1String("<b>")));
-        QCOMPARE(plainToolTip(QStringLiteral("a&b")), QStringLiteral("<p style='white-space:pre'>a&amp;b</p>"));
     }
 
     void modifiedMarker()

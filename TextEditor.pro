@@ -4,13 +4,16 @@
 QT += widgets printsupport concurrent
 CONFIG += c++17
 TARGET = "TextEditor+"
-VERSION = 3.0.0
+VERSION = 3.5.0
 DEFINES += APP_VERSION=\\\"$$VERSION\\\"
 INCLUDEPATH += src
 
 SOURCES += \
     src/classicstyle.cpp \
     src/codeeditor.cpp \
+    src/completion.cpp \
+    src/completiondata.cpp \
+    src/completionpopup.cpp \
     src/csvdata.cpp \
     src/document.cpp \
     src/findbar.cpp \
@@ -35,6 +38,9 @@ SOURCES += \
 HEADERS += \
     src/classicstyle.h \
     src/codeeditor.h \
+    src/completion.h \
+    src/completiondata.h \
+    src/completionpopup.h \
     src/csvdata.h \
     src/document.h \
     src/filesystem.h \
@@ -100,6 +106,8 @@ win32: RC_ICONS = resources/icon.ico
 win32-msvc {
     QMAKE_CXXFLAGS += /W4 /sdl /guard:cf
     QMAKE_LFLAGS += /guard:cf /DYNAMICBASE /NXCOMPAT
+    # 8 MB stack, as on macOS (see CMakeLists.txt).
+    QMAKE_LFLAGS += /STACK:8388608
 } else {
     QMAKE_CXXFLAGS += -fstack-protector-strong
 }

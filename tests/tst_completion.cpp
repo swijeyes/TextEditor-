@@ -173,7 +173,9 @@ private slots:
         // Just the name when a colon is already there.
         const Context existing = at("a { colo|: red; }", Syntax::Css);
         QVERIFY(existing.colonFollows);
-        const Item *bare = find(items(existing), QStringLiteral("color"));
+        // (Keep the list: find() points into it.)
+        const QList<Item> existingList = items(existing);
+        const Item *bare = find(existingList, QStringLiteral("color"));
         QVERIFY(bare && bare->insertText.isEmpty() && !bare->retrigger);
     }
 
@@ -232,7 +234,8 @@ private slots:
         QVERIFY(download && !download->retrigger);
 
         // Boolean attributes are just their name.
-        const Item *required = find(items(at("<input req|", Syntax::Html)), QStringLiteral("required"));
+        const QList<Item> inputList = items(at("<input req|", Syntax::Html));
+        const Item *required = find(inputList, QStringLiteral("required"));
         QVERIFY(required && required->insertText.isEmpty());
 
         // Values for the element's attribute.

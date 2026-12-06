@@ -54,6 +54,18 @@ include(CheckPIESupported)
 check_pie_supported()
 function(texteditor_harden target)
     set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    # An 8 MB stack on Windows, as macOS gives the main thread (Windows'
+    # default is 1 MB). The LaTeX preview converts on the GUI thread, and a
+    # deeply nested document can need more than 1 MB with MSVC's larger stack
+    # frames. Only address space is reserved; pages are used as needed.
+    get_target_property(type ${target} TYPE)
+    if(WIN32 AND type STREQUAL "EXECUTABLE")
+        if(MSVC)
+            target_link_options(${target} PRIVATE /STACK:8388608)
+        elseif(MINGW)
+            target_link_options(${target} PRIVATE -Wl,--stack,8388608)
+        endif()
+    endif()
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /sdl /guard:cf)
         get_target_property(type ${target} TYPE)
